@@ -163,7 +163,12 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         // Fetch Content-Length in background safely
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val request = Request.Builder().url(url).head().build()
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
+                    .header("Accept", "*/*")
+                    .head()
+                    .build()
                 okHttpClient.newCall(request).execute().use { response ->
                     val len = response.header("Content-Length")?.toLongOrNull()
                     if (len != null && len > 0) {
@@ -172,6 +177,8 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                         // try a GET with Range 0-0
                         val getReq = Request.Builder()
                             .url(url)
+                            .header("User-Agent", "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
+                            .header("Accept", "*/*")
                             .header("Range", "bytes=0-0")
                             .build()
                         okHttpClient.newCall(getReq).execute().use { getResp ->
@@ -184,7 +191,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
             } catch (e: Exception) {
-                // If HEAD fails, we can try a fast GET with a short timeout, but let it fail silently
+                // If HEAD fails, let it fail silently
             }
         }
     }

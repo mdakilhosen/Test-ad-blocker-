@@ -309,21 +309,31 @@ class CustomWebView @JvmOverloads constructor(
         var isVideo = false
         var isAudio = false
 
-        if (lowerUrl.contains(".mp4") || lowerUrl.contains("ext=.mp4") || lowerUrl.contains("/mp4/") || lowerUrl.contains(".mkv") || lowerUrl.contains(".avi") || lowerUrl.contains(".flv")) {
+        if (lowerUrl.contains(".mp4") || lowerUrl.contains("ext=.mp4") || lowerUrl.contains("/mp4/") || 
+            lowerUrl.contains(".mkv") || lowerUrl.contains(".avi") || lowerUrl.contains(".flv") || 
+            lowerUrl.contains(".mov") || lowerUrl.contains(".3gp") || lowerUrl.contains(".m4v")) {
             isVideo = true
-        } else if (lowerUrl.contains(".m3u8") || lowerUrl.contains("ext=.m3u8") || lowerUrl.contains(".mpd")) {
+        } else if (lowerUrl.contains(".m3u8") || lowerUrl.contains("ext=.m3u8") || lowerUrl.contains(".mpd") || lowerUrl.contains(".ts")) {
             isVideo = true
         } else if (lowerUrl.contains(".webm") || lowerUrl.contains("/webm/")) {
             isVideo = true
-        } else if (lowerUrl.contains(".mp3") || lowerUrl.contains("ext=.mp3") || lowerUrl.contains(".wav") || lowerUrl.contains(".ogg")) {
+        } else if (lowerUrl.contains(".mp3") || lowerUrl.contains("ext=.mp3") || 
+            lowerUrl.contains(".wav") || lowerUrl.contains(".ogg") || 
+            lowerUrl.contains(".aac") || lowerUrl.contains(".opus") || lowerUrl.contains(".flac")) {
             isAudio = true
         } else if (lowerUrl.contains(".m4a") || lowerUrl.contains("ext=.m4a") || lowerUrl.contains("/m4a/")) {
             isAudio = true
-        } else if (lowerUrl.contains("videoplayback") && lowerUrl.contains("mime=video")) {
+        } else if (lowerUrl.contains("videoplayback")) {
+            if (lowerUrl.contains("mime=audio") || lowerUrl.contains("mime%3daudio")) {
+                isAudio = true
+            } else {
+                isVideo = true
+            }
+        } else if (lowerUrl.contains("fbcdn.net") && (lowerUrl.contains("/v/") || lowerUrl.contains(".mp4") || lowerUrl.contains("bytestart="))) {
             isVideo = true
-        } else if (lowerUrl.contains("videoplayback") && lowerUrl.contains("mime=audio")) {
-            isAudio = true
-        } else if (lowerUrl.contains("fbcdn.net") && (lowerUrl.contains("/v/") || lowerUrl.contains(".mp4"))) {
+        } else if (lowerUrl.contains("twimg.com") && lowerUrl.contains(".mp4")) {
+            isVideo = true
+        } else if (lowerUrl.contains("tiktokcdn.com") || lowerUrl.contains("vimeocdn.com")) {
             isVideo = true
         }
 

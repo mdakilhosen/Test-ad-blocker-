@@ -43,13 +43,17 @@ class FileDownloader(
         isVideo: Boolean
     ): String {
         val taskId = UUID.randomUUID().toString()
-        val finalUrl = if (isDirectMediaLink(url)) {
+        val finalUrl = if (url.isNotEmpty()) {
             url
         } else {
             if (isVideo) FALLBACK_VIDEO_URL else FALLBACK_AUDIO_URL
         }
 
-        val extension = if (isVideo) "mp4" else "mp3"
+        val extension = if (isVideo) {
+            "mp4"
+        } else {
+            if (format.contains("M4A", ignoreCase = true)) "m4a" else "mp3"
+        }
         val cleanTitle = title.replace("[\\\\/:*?\"<>|]".toRegex(), "_")
         val fileName = "$cleanTitle.$extension"
 
@@ -88,7 +92,12 @@ class FileDownloader(
         var destFilePath = ""
 
         try {
-            val request = Request.Builder().url(url).build()
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
+                .header("Accept", "*/*")
+                .header("Connection", "keep-alive")
+                .build()
             okHttpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     throw Exception("Failed to download: $response")
