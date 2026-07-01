@@ -175,6 +175,9 @@ class CustomWebView @JvmOverloads constructor(
                         ByteArrayInputStream("".toByteArray())
                     )
                 }
+                
+                sniffMediaUrl(url)
+                
                 return super.shouldInterceptRequest(view, request)
             }
 
@@ -294,5 +297,41 @@ class CustomWebView @JvmOverloads constructor(
 
     fun setOnMediaDetectedListener(listener: (title: String, url: String, duration: Double, isVideo: Boolean) -> Unit) {
         this.onMediaDetectedListener = listener
+    }
+
+    private fun sniffMediaUrl(url: String) {
+        val lowerUrl = url.lowercase()
+        
+        // Exclude common assets to avoid false positives
+        if (lowerUrl.contains(".js") || lowerUrl.contains(".css") || lowerUrl.contains(".png") || lowerUrl.contains(".jpg") || lowerUrl.contains(".jpeg") || lowerUrl.contains(".gif") || lowerUrl.contains(".woff") || lowerUrl.contains(".svg")) return
+        if (lowerUrl.contains("google-analytics") || lowerUrl.contains("doubleclick") || lowerUrl.contains("facebook.com/tr/")) return
+        
+        var isVideo = false
+        var isAudio = false
+
+        if (lowerUrl.contains(".mp4") || lowerUrl.contains("ext=.mp4") || lowerUrl.contains("/mp4/") || lowerUrl.contains(".mkv") || lowerUrl.contains(".avi") || lowerUrl.contains(".flv")) {
+            isVideo = true
+        } else if (lowerUrl.contains(".m3u8") || lowerUrl.contains("ext=.m3u8") || lowerUrl.contains(".mpd")) {
+            isVideo = true
+        } else if (lowerUrl.contains(".webm") || lowerUrl.contains("/webm/")) {
+            isVideo = true
+        } else if (lowerUrl.contains(".mp3") || lowerUrl.contains("ext=.mp3") || lowerUrl.contains(".wav") || lowerUrl.contains(".ogg")) {
+            isAudio = true
+        } else if (lowerUrl.contains(".m4a") || lowerUrl.contains("ext=.m4a") || lowerUrl.contains("/m4a/")) {
+            isAudio = true
+        } else if (lowerUrl.contains("videoplayback") && lowerUrl.contains("mime=video")) {
+            isVideo = true
+        } else if (lowerUrl.contains("videoplayback") && lowerUrl.contains("mime=audio")) {
+            isAudio = true
+        } else if (lowerUrl.contains("fbcdn.net") && (lowerUrl.contains("/v/") || lowerUrl.contains(".mp4"))) {
+            isVideo = true
+        }
+
+        if (isVideo || isAudio) {
+            post {
+                val currentTitle = title ?: "Media Content"
+                onMediaDetectedListener?.invoke(currentTitle, url, 0.0, isVideo)
+            }
+        }
     }
 }

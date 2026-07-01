@@ -9,12 +9,15 @@ import com.example.data.BrowserRepository
 import com.example.data.DownloadTask
 import com.example.data.FileDownloader
 import com.example.data.HistoryEntry
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.net.URLEncoder
 
 class BrowserViewModel(application: Application) : AndroidViewModel(application) {
@@ -22,6 +25,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     private val database = AppDatabase.getDatabase(application)
     private val repository = BrowserRepository(database)
     private val downloader = FileDownloader(application, repository)
+    private val okHttpClient = OkHttpClient.Builder().build()
 
     // UI States
     private val _currentUrl = MutableStateFlow("about:blank")
@@ -58,6 +62,9 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
 
     private val _detectedIsVideo = MutableStateFlow(true)
     val detectedIsVideo: StateFlow<Boolean> = _detectedIsVideo.asStateFlow()
+
+    private val _detectedMediaSize = MutableStateFlow<Long>(0L)
+    val detectedMediaSize: StateFlow<Long> = _detectedMediaSize.asStateFlow()
 
     private val _isMediaDetected = MutableStateFlow(false)
     val isMediaDetected: StateFlow<Boolean> = _isMediaDetected.asStateFlow()
@@ -151,12 +158,42 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         _detectedMediaDuration.value = duration
         _detectedIsVideo.value = isVideo
         _isMediaDetected.value = true
+        _detectedMediaSize.value = 0L
+
+        // Fetch Content-Length in background safely
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val request = Request.Builder().url(url).head().build()
+                okHttpClient.newCall(request).execute().use { response ->
+                    val len = response.header("Content-Length")?.toLongOrNull()
+                    if (len != null && len > 0) {
+                        _detectedMediaSize.value = len
+                    } else {
+                        // try a GET with Range 0-0
+                        val getReq = Request.Builder()
+                            .url(url)
+                            .header("Range", "bytes=0-0")
+                            .build()
+                        okHttpClient.newCall(getReq).execute().use { getResp ->
+                            val rangeHeader = getResp.header("Content-Range")
+                            val totalSize = rangeHeader?.substringAfterLast("/")?.toLongOrNull()
+                            if (totalSize != null && totalSize > 0) {
+                                _detectedMediaSize.value = totalSize
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                // If HEAD fails, we can try a fast GET with a short timeout, but let it fail silently
+            }
+        }
     }
 
     fun resetMediaDetection() {
         _detectedMediaUrl.value = null
         _detectedMediaTitle.value = null
         _detectedMediaDuration.value = 0.0
+        _detectedMediaSize.value = 0L
         _isMediaDetected.value = false
     }
 

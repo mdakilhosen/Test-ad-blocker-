@@ -1,8 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.VideoFile
@@ -12,10 +10,79 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.ui.browser.BrowserViewModel
+
+fun getFormatSizeString(
+    format: String,
+    isVideo: Boolean,
+    detectedMediaSize: Long,
+    detectedDuration: Double
+): String {
+    val sizeInBytes: Double = if (detectedMediaSize > 0L) {
+        val baseSize = detectedMediaSize.toDouble()
+        if (isVideo) {
+            when (format) {
+                "144P" -> baseSize * 0.2
+                "240P" -> baseSize * 0.4
+                "360P" -> baseSize * 0.7
+                "480P" -> baseSize * 1.0
+                "720P HD" -> baseSize * 2.2
+                "1080P HD" -> baseSize * 4.5
+                else -> baseSize
+            }
+        } else {
+            when (format) {
+                "48K (M4A)" -> baseSize * 0.35
+                "128K (MP3)" -> baseSize * 1.0
+                "256K (MP3)" -> baseSize * 2.0
+                else -> baseSize
+            }
+        }
+    } else if (detectedDuration > 0.0) {
+        if (isVideo) {
+            when (format) {
+                "144P" -> detectedDuration * 15 * 1024 // ~120kbps
+                "240P" -> detectedDuration * 32 * 1024 // ~256kbps
+                "360P" -> detectedDuration * 64 * 1024 // ~512kbps
+                "480P" -> detectedDuration * 120 * 1024 // ~960kbps
+                "720P HD" -> detectedDuration * 300 * 1024 // ~2.4Mbps
+                "1080P HD" -> detectedDuration * 600 * 1024 // ~4.8Mbps
+                else -> detectedDuration * 120 * 1024
+            }
+        } else {
+            when (format) {
+                "48K (M4A)" -> detectedDuration * 6 * 1024 // ~48kbps
+                "128K (MP3)" -> detectedDuration * 16 * 1024 // ~128kbps
+                "256K (MP3)" -> detectedDuration * 32 * 1024 // ~256kbps
+                else -> detectedDuration * 16 * 1024
+            }
+        }
+    } else {
+        if (isVideo) {
+            when (format) {
+                "144P" -> 3.1 * 1024 * 1024
+                "240P" -> 6.8 * 1024 * 1024
+                "360P" -> 12.5 * 1024 * 1024
+                "480P" -> 25.0 * 1024 * 1024
+                "720P HD" -> 58.2 * 1024 * 1024
+                "1080P HD" -> 115.0 * 1024 * 1024
+                else -> 25.0 * 1024 * 1024
+            }
+        } else {
+            when (format) {
+                "48K (M4A)" -> 1.2 * 1024 * 1024
+                "128K (MP3)" -> 3.5 * 1024 * 1024
+                "256K (MP3)" -> 7.2 * 1024 * 1024
+                else -> 3.5 * 1024 * 1024
+            }
+        }
+    }
+
+    val mb = sizeInBytes / (1024.0 * 1024.0)
+    return String.format("%.2f MB", mb)
+}
 
 @Composable
 fun DownloadOptionsSheet(
@@ -26,10 +93,11 @@ fun DownloadOptionsSheet(
     val detectedUrl by viewModel.detectedMediaUrl.collectAsState()
     val detectedTitle by viewModel.detectedMediaTitle.collectAsState()
     val detectedDuration by viewModel.detectedMediaDuration.collectAsState()
+    val detectedMediaSize by viewModel.detectedMediaSize.collectAsState()
     val isVideo by viewModel.detectedIsVideo.collectAsState()
 
     var userTitle by remember { mutableStateOf(detectedTitle ?: "Downloaded Media") }
-    var selectedFormat by remember { mutableStateOf(if (isVideo) "720P HD" else "128K") }
+    var selectedFormat by remember { mutableStateOf(if (isVideo) "720P HD" else "128K (MP3)") }
 
     val videoFormats = listOf("144P", "240P", "360P", "480P", "720P HD", "1080P HD")
     val audioFormats = listOf("48K (M4A)", "128K (MP3)", "256K (MP3)")
@@ -150,8 +218,15 @@ fun DownloadOptionsSheet(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             rowItems.forEach { format ->
+                                val sizeStr = getFormatSizeString(
+                                    format = format,
+                                    isVideo = isVideo,
+                                    detectedMediaSize = detectedMediaSize,
+                                    detectedDuration = detectedDuration
+                                )
                                 FormatChip(
-                                    text = format,
+                                    title = format,
+                                    subtitle = sizeStr,
                                     selected = (format == selectedFormat),
                                     onClick = { selectedFormat = format },
                                     modifier = Modifier.weight(1f)
@@ -217,7 +292,8 @@ fun DownloadOptionsSheet(
 
 @Composable
 fun FormatChip(
-    text: String,
+    title: String,
+    subtitle: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -245,16 +321,27 @@ fun FormatChip(
         color = bgColor,
         contentColor = contentColor,
         border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
-        modifier = modifier.height(48.dp)
+        modifier = modifier.height(60.dp)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize()
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 4.dp, vertical = 6.dp)
         ) {
             Text(
-                text = text,
+                text = title,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                color = contentColor
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                color = if (selected) contentColor.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
