@@ -1,0 +1,6 @@
+{
+  "name": "Lite Browser & Downloader",
+  "description": "A lightweight high-performance browser with built-in ad blocker, media detector, and MediaStore downloader.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
